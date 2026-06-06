@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>🚚 Logistics SaaS Dashboard</title>
+
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Arial, sans-serif;
+      background-color: #f4f6f9;
+    }
+
+    .navbar {
+      background-color: #1f2937;
+      color: white;
+      padding: 15px 30px;
+      font-size: 20px;
+      font-weight: bold;
+    }
+
+    .container {
+      max-width: 1100px;
+      margin: 30px auto;
+      padding: 20px;
+    }
+
+    .card {
+      background: white;
+      padding: 20px;
+      margin-bottom: 25px;
+      border-radius: 10px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+    }
+
+    .card h3 {
+      margin-top: 0;
+      color: #111827;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 15px;
+    }
+
+    input, select {
+      width: 100%;
+      padding: 10px;
+      border-radius: 6px;
+      border: 1px solid #d1d5db;
+      font-size: 14px;
+    }
+
+    button {
+      padding: 10px;
+      border-radius: 6px;
+      border: none;
+      background-color: #2563eb;
+      color: white;
+      font-weight: 500;
+      cursor: pointer;
+      margin-top: 10px;
+    }
+
+    button:hover {
+      background-color: #1d4ed8;
+    }
+
+    .full { grid-column: span 2; }
+
+    .success { color: green; margin-top: 10px; }
+    .error { color: red; margin-top: 10px; }
+
+    pre {
+      background: #f1f1f1;
+      padding: 10px;
+      border-radius: 6px;
+      overflow-x: auto;
+    }
+  </style>
+</head>
+
+<body>
+
+<div class="navbar">
+  🚚 Logistics Multi-Tenant SaaS Dashboard
+</div>
+
+<div class="container">
+
+  <!-- LOGIN -->
+  <div class="card">
+    <h3>Login</h3>
+    <div class="grid">
+      <input id="email" placeholder="Email">
+      <input id="password" type="password" placeholder="Password">
+      <button class="full" onclick="login()">Login</button>
+    </div>
+    <div id="loginMsg"></div>
+  </div>
+
+  <!-- CREATE SHIPMENT -->
+  <div class="card">
+    <h3>Create Shipment</h3>
+    <div class="grid">
+      <input id="sender" placeholder="Sender Name">
+      <input id="receiver" placeholder="Receiver Name">
+      <input id="address" class="full" placeholder="Receiver Address">
+      <input id="price" placeholder="Price">
+      <input id="parcelWeight" placeholder="Parcel Weight (kg)">
+      <input id="parcelDesc" placeholder="Parcel Description">
+      <button class="full" onclick="createShipment()">Create Shipment</button>
+    </div>
+    <div id="createMsg"></div>
+  </div>
+
+  <!-- ASSIGN DRIVER -->
+  <div class="card">
+    <h3>Assign Driver</h3>
+    <div class="grid">
+      <input id="assignShipmentId" placeholder="Shipment ID">
+      <input id="driverId" placeholder="Driver ID">
+      <button class="full" onclick="assignDriver()">Assign Driver</button>
+    </div>
+    <div id="assignMsg"></div>
+  </div>
+
+  <!-- UPDATE STATUS -->
+  <div class="card">
+    <h3>Update Shipment Status</h3>
+    <div class="grid">
+      <input id="statusShipmentId" placeholder="Shipment ID">
+      <select id="newStatus">
+        <option value="PickedUp">PickedUp</option>
+        <option value="InTransit">InTransit</option>
+        <option value="OutForDelivery">OutForDelivery</option>
+        <option value="Delivered">Delivered</option>
+      </select>
+      <button class="full" onclick="updateStatus()">Update Status</button>
+    </div>
+    <div id="statusMsg"></div>
+  </div>
+
+  <!-- DELIVERY ATTEMPT -->
+  <div class="card">
+    <h3>Record Delivery Attempt</h3>
+    <div class="grid">
+      <input id="attemptShipmentId" placeholder="Shipment ID">
+      <select id="attemptStatus">
+        <option value="Success">Success</option>
+        <option value="Failed">Failed</option>
+      </select>
+      <input id="failureReason" placeholder="Failure Reason (if failed)">
+      <button class="full" onclick="recordAttempt()">Record Attempt</button>
+    </div>
+    <div id="attemptMsg"></div>
+  </div>
+
+  <!-- TRACK SHIPMENT -->
+  <div class="card">
+    <h3>Track Shipment</h3>
+    <div class="grid">
+      <input id="trackingNumber" placeholder="Tracking Number">
+      <button class="full" onclick="trackShipment()">Track</button>
+    </div>
+    <div id="trackMsg"></div>
+  </div>
+
+</div>
+<div class="card">
+  <h3>Dashboard Overview</h3>
+  <div class="grid">
+    <div>
+      <h4>Total Shipments</h4>
+      <p id="totalShipments">0</p>
+    </div>
+    <div>
+      <h4>Delivered</h4>
+      <p id="deliveredCount">0</p>
+    </div>
+    <div>
+      <h4>In Transit</h4>
+      <p id="inTransitCount">0</p>
+    </div>
+    <div>
+      <h4>Total Revenue</h4>
+      <p id="totalRevenue">₹0</p>
+    </div>
+  </div>
+  <button onclick="loadDashboard()">Refresh Dashboard</button>
+</div>
+
+<script>
+let token = "";
+
+function showMessage(id, message, isError=false) {
+  const el = document.getElementById(id);
+  el.className = isError ? "error" : "success";
+  el.innerHTML = message;
+}
+
+async function login() {
+  const res = await fetch("http://localhost:3000/api/users/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      email: email.value,
+      password: password.value
+    })
+  });
+  const data = await res.json();
+  if (data.token) {
+    token = data.token;
+    showMessage("loginMsg", "Login successful");
+  } else {
+    showMessage("loginMsg", data.message, true);
+  }
+}
+
+async function createShipment() {
+  if (!token) return showMessage("createMsg", "Login first", true);
+
+  const res = await fetch("http://localhost:3000/api/shipments/create", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": "Bearer " + token
+    },
+    body: JSON.stringify({
+      senderName: sender.value,
+      receiverName: receiver.value,
+      receiverAddress: address.value,
+      price: price.value,
+      parcels: [{
+        weight: Number(parcelWeight.value),
+        description: parcelDesc.value || "General Item"
+      }]
+    })
+  });
+
+  const data = await res.json();
+  if (data.shipment) {
+    showMessage("createMsg", "Shipment Created: " + data.shipment._id);
+  } else {
+    showMessage("createMsg", data.message || data.error, true);
+  }
+}
+
+async function assignDriver() {
+  const res = await fetch(
+    `http://localhost:3000/api/shipments/assign/${assignShipmentId.value}`,
+    {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer " + token
+      },
+      body: JSON.stringify({ driverId: driverId.value })
+    }
+  );
+  const data = await res.json();
+  if (data.shipment) showMessage("assignMsg", "Driver Assigned");
+  else showMessage("assignMsg", data.message, true);
+}
+async function loadDashboard() {
+  if (!token) return alert("Login first");
+
+  const res = await fetch("http://localhost:3000/api/shipments", {
+    headers: { "Authorization": "Bearer " + token }
+  });
+
+  const data = await res.json();
+
+  let total = data.shipments.length;
+  let delivered = 0;
+  let inTransit = 0;
+  let revenue = 0;
+
+  data.shipments.forEach(s => {
+    if (s.status === "Delivered") {
+      delivered++;
+      revenue += s.price;
+    }
+    if (s.status === "InTransit") {
+      inTransit++;
+    }
+  });
+
+  document.getElementById("totalShipments").innerText = total;
+  document.getElementById("deliveredCount").innerText = delivered;
+  document.getElementById("inTransitCount").innerText = inTransit;
+  document.getElementById("totalRevenue").innerText = "₹" + revenue;
+}
+
+async function updateStatus() {
+  const res = await fetch(
+    `http://localhost:3000/api/shipments/status/${statusShipmentId.value}`,
+    {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer " + token
+      },
+      body: JSON.stringify({ status: newStatus.value })
+    }
+  );
+  const data = await res.json();
+  if (data.shipment) showMessage("statusMsg", "Status Updated");
+  else showMessage("statusMsg", data.message, true);
+}
+
+async function recordAttempt() {
+  const res = await fetch(
+    `http://localhost:3000/api/shipments/attempt/${attemptShipmentId.value}`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer " + token
+      },
+      body: JSON.stringify({
+        status: attemptStatus.value,
+        failureReason: failureReason.value
+      })
+    }
+  );
+  const data = await res.json();
+  showMessage("attemptMsg", data.message || "Error");
+}
+
+async function trackShipment() {
+  const res = await fetch(
+    `http://localhost:3000/api/shipments`,
+    {
+      headers: { "Authorization": "Bearer " + token }
+    }
+  );
+  const data = await res.json();
+  showMessage("trackMsg", "<pre>" + JSON.stringify(data, null, 2) + "</pre>");
+}
+</script>
+
+</body>
+</html>
